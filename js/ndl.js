@@ -76,7 +76,9 @@ export function createNdlClient({ fetchFn = fetch, timeoutMs = 30000 } = {}) {
       const url = `${ENDPOINT}?${new URLSearchParams(params)}`;
       const response = await fetchFn(url, { signal: controller.signal });
       if (!response.ok) throw new Error(`国立国会図書館サーチの応答が異常です (HTTP ${response.status})`);
-      return parseBooks(await response.text());
+      const body = await response.text();
+      if (!/<rss[\s>]/.test(body)) throw new Error("国立国会図書館サーチの応答が RSS ではありません");
+      return parseBooks(body);
     } finally {
       clearTimeout(timer);
     }

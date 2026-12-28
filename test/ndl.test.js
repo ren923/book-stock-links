@@ -135,3 +135,15 @@ test("時間切れは順番が来てから数える", async () => {
   const client = createNdlClient({ fetchFn: slow(60), timeoutMs: 100 });
   await Promise.all([client.searchByTitle("a"), client.searchByTitle("b"), client.searchByTitle("c")]);
 });
+
+test("RSSでない応答は、200でも例外になる", async () => {
+  // 公衆Wi-Fiの接続画面などを「該当なし」と伝えないように
+  const { client } = clientReturning("<!DOCTYPE html><html><body>ログインしてください</body></html>");
+  await assert.rejects(client.searchByTitle("a"), /RSS/);
+  await assert.rejects(client.findByIsbn("9784101010014"), /RSS/);
+});
+
+test("0件のRSSは、空の結果になる", async () => {
+  const { client } = clientReturning(`<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel></channel></rss>`);
+  assert.deepEqual(await client.searchByTitle("a"), []);
+});
