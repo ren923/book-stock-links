@@ -3,6 +3,9 @@ import { normalizeIsbn } from "./isbn.js";
 const ENDPOINT = "https://ndlsearch.ndl.go.jp/api/opensearch";
 const DATASET = "iss-ndl-opac"; // 国立国会図書館蔵書
 const MAX_RESULTS = 20;
+// 中継サーバーは Origin なしの要求への応答（CORSヘッダーなし）を同じURLに使い回すので、
+// ブラウザ以外からの呼び出しとURLが重ならないようにする。この引数付きのURLはブラウザ以外から呼ばない
+const APP = "book-stock-links";
 
 const NAMED_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
@@ -73,7 +76,7 @@ export function createNdlClient({ fetchFn = fetch, timeoutMs = 30000 } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const url = `${ENDPOINT}?${new URLSearchParams(params)}`;
+      const url = `${ENDPOINT}?${new URLSearchParams({ ...params, app: APP })}`;
       const response = await fetchFn(url, { signal: controller.signal });
       if (!response.ok) throw new Error(`国立国会図書館サーチの応答が異常です (HTTP ${response.status})`);
       const body = await response.text();

@@ -73,7 +73,7 @@ test("書名検索のURL", async () => {
   const { client, urls } = clientReturning(rss());
   await client.searchByTitle("A&B の本");
   assert.equal(urls[0].origin + urls[0].pathname, endpoint);
-  assert.deepEqual(Object.fromEntries(urls[0].searchParams), { title: "A&B の本", dpid: "iss-ndl-opac", mediatype: "books", cnt: "50" });
+  assert.deepEqual(Object.fromEntries(urls[0].searchParams), { title: "A&B の本", dpid: "iss-ndl-opac", mediatype: "books", cnt: "50", app: "book-stock-links" });
 });
 
 test("書名検索の結果は並べ替えて返す", async () => {
@@ -86,7 +86,7 @@ test("ISBN検索のURL", async () => {
   const { client, urls } = clientReturning(rss());
   await client.findByIsbn("9784101010014");
   assert.equal(urls[0].origin + urls[0].pathname, endpoint);
-  assert.deepEqual(Object.fromEntries(urls[0].searchParams), { isbn: "9784101010014", dpid: "iss-ndl-opac", cnt: "5" });
+  assert.deepEqual(Object.fromEntries(urls[0].searchParams), { isbn: "9784101010014", dpid: "iss-ndl-opac", cnt: "5", app: "book-stock-links" });
 });
 
 test("ISBN検索は指定したISBNの本を返す", async () => {
