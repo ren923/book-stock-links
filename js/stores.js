@@ -1,5 +1,20 @@
 // hint は、開いたページで店舗の在庫を見る方法
 export const STORES = [
+  // 先頭の2つは、現在地から複数の書店をまとめて探せるサービス
+  {
+    id: "openbd",
+    label: "近くの書店",
+    hint: "位置情報を許可する",
+    // viewName=instock で、書店以外も多い「すべて」ではなく「店舗在庫あり」を最初に出す
+    url: (isbn13) => `https://demo.openbs.jp/${isbn13}/?viewName=instock`,
+  },
+  {
+    id: "honlove",
+    label: "ほんらぶ",
+    hint: "本を選び「近くの店舗」を押す",
+    // search が空だと検索結果が出ない
+    url: (isbn13) => `https://honlove-web.jp/shop/goods/search.aspx?product=9&keyword=${isbn13}&search=x`,
+  },
   {
     id: "maruzen-junkudo",
     label: "丸善ジュンク堂",
