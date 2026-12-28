@@ -1,4 +1,4 @@
-import { createBookList } from "./booklist.js";
+import { createBookList, STORAGE_KEY } from "./booklist.js";
 import { looksLikeIsbn, normalizeIsbn } from "./isbn.js";
 import { createNdlClient } from "./ndl.js";
 import { STORES } from "./stores.js";
@@ -14,6 +14,7 @@ const NOT_FOUND = "見つかりませんでした。裏表紙のISBN（978から
 const SEARCH_FAILED = "検索できませんでした。時間をおいて試すか、ISBNで登録してください。";
 const SAVE_FAILED = "この端末に保存できませんでした。";
 const UNDO_MS = 5000;
+const REFILL_LIMIT = 3;
 
 const $ = (id) => document.getElementById(id);
 const form = $("add-form");
@@ -58,10 +59,20 @@ function element(tag, className, text = "") {
 const headingOf = (book) => [book.title || book.isbn13, book.volume].filter(Boolean).join(" ");
 
 // 画面より上に内容が増えても、見ている場所がずれないようにする（押し間違いを防ぐ）
-function keepViewport(change) {
-  const before = listHeading.getBoundingClientRect().top;
+function keepViewport(anchor, change) {
+  if (!anchor) return change();
+  const before = anchor.getBoundingClientRect().top;
   change();
-  if (before < 0) window.scrollBy(0, listHeading.getBoundingClientRect().top - before);
+  window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+}
+
+// 伸び縮みするカードより下で、画面に見えている最初のカード
+function firstVisibleCardBelow(card) {
+  for (let next = card.nextElementSibling; next; next = next.nextElementSibling) {
+    const { top, bottom } = next.getBoundingClientRect();
+    if (bottom > 0) return top < window.innerHeight ? next : null;
+  }
+  return null;
 }
 
 function fillCard(card, book) {
@@ -141,6 +152,7 @@ function addBook(book, onFailure) {
   const saved = save(() => (added = list.add(book)), onFailure);
   if (!saved) return "failed";
   if (!added) return "duplicate";
+  cards.get(book.isbn13)?.remove(); // 別のタブで削除され、まだ反映していないカード
   bookList.prepend(createCard(book));
   refreshViews();
   return "added";
@@ -149,7 +161,7 @@ function addBook(book, onFailure) {
 function removeBook(isbn13) {
   const book = list.all().find((item) => item.isbn13 === isbn13);
   if (!save(() => list.remove(isbn13), saveFailedInNotice)) return;
-  cards.get(isbn13).remove();
+  cards.get(isbn13)?.remove(); // 別のタブの変更を反映して、もう消えていることがある
   cards.delete(isbn13);
   refreshViews();
   if (!book) return; // 別のタブで先に削除されていた
@@ -170,7 +182,7 @@ function removeBook(isbn13) {
   undo.focus({ preventScroll: true });
 }
 
-async function fillDetails(isbn13) {
+async function fillDetails(isbn13, onSaveFailure = saveFailedInNotice) {
   let found;
   try {
     found = await ndl.findByIsbn(isbn13);
@@ -181,9 +193,9 @@ async function fillDetails(isbn13) {
 
   // 調べている間に削除された本は戻さない。「元に戻す」が出ていれば、戻る内容にだけ反映する
   if (deleted.has(isbn13)) Object.assign(deleted.get(isbn13), found);
-  if (!save(() => list.updateDetails(isbn13, found), saveFailedInNotice)) return;
+  if (!save(() => list.updateDetails(isbn13, found), onSaveFailure)) return;
   const card = cards.get(isbn13);
-  if (card) keepViewport(() => fillCard(card, found));
+  if (card) keepViewport(firstVisibleCardBelow(card), () => fillCard(card, found));
 }
 
 function registerIsbn(text) {
@@ -249,7 +261,9 @@ async function search(title) {
 
   searching = false;
   updateSubmitButton();
-  keepViewport(() => {
+  // 候補は一覧より上に出るので、見出しが画面より上にあるときは一覧の位置を保つ
+  const anchor = listHeading.getBoundingClientRect().top < 0 ? listHeading : null;
+  keepViewport(anchor, () => {
     searchStatus.textContent = status;
     showCandidates(books);
   });
@@ -279,6 +293,35 @@ $("close-candidates").addEventListener("click", () => {
   listHeading.focus({ preventScroll: true });
 });
 
-bookList.append(...list.all().map(createCard));
-refreshViews();
+// 保存されている一覧に画面を合わせる。残るカードは動かさず、入力欄には触れない
+function renderList() {
+  const books = list.all();
+  const saved = new Set(books.map((book) => book.isbn13));
+  for (const [isbn13, card] of cards) {
+    if (saved.has(isbn13)) continue;
+    card.remove();
+    cards.delete(isbn13);
+  }
+  let position = bookList.firstElementChild;
+  for (const book of books) {
+    let card = cards.get(book.isbn13);
+    if (card) fillCard(card, book);
+    else card = createCard(book);
+    if (card === position) position = card.nextElementSibling;
+    else bookList.insertBefore(card, position);
+  }
+  refreshViews();
+}
+
+window.addEventListener("storage", (event) => {
+  // key が null なのは、別のタブで保存領域が消されたとき
+  if (event.key === STORAGE_KEY || event.key === null) renderList();
+});
+
+renderList();
 updateSubmitButton();
+
+// 提供元の混雑などで書名が入らなかった本は、次に開いたときに調べ直す。失敗しても何も出さない
+for (const book of list.all().filter((item) => !item.title).slice(0, REFILL_LIMIT)) {
+  fillDetails(book.isbn13, () => {});
+}

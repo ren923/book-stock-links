@@ -1,5 +1,5 @@
-const KEY = "book-stock-links/v1";
-const BROKEN_KEY = `${KEY}.broken`;
+export const STORAGE_KEY = "book-stock-links/v1";
+const BROKEN_KEY = `${STORAGE_KEY}.broken`;
 
 function parse(raw) {
   try {
@@ -14,7 +14,7 @@ function parse(raw) {
 export function createBookList(storage) {
   // 別のタブやホーム画面版が書き換えることがあるので、毎回読み直す
   function read() {
-    const raw = storage.getItem(KEY);
+    const raw = storage.getItem(STORAGE_KEY);
     if (raw === null) return { books: [], broken: null };
     const books = parse(raw);
     return books ? { books, broken: null } : { books: [], broken: raw };
@@ -26,7 +26,7 @@ export function createBookList(storage) {
     const { books, broken } = read();
     // 控えが取れなければ例外になり、壊れたデータは上書きされずに残る
     if (broken !== null) keepBroken(broken);
-    storage.setItem(KEY, JSON.stringify(edit(books)));
+    storage.setItem(STORAGE_KEY, JSON.stringify(edit(books)));
   }
 
   const has = (isbn13) => read().books.some((book) => book.isbn13 === isbn13);
