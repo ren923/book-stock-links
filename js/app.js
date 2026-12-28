@@ -1,6 +1,7 @@
 import { createBookList, STORAGE_KEY } from "./booklist.js";
 import { looksLikeIsbn, normalizeIsbn } from "./isbn.js";
 import { createNdlClient } from "./ndl.js";
+import { createRefill, detailsToSave } from "./refill.js";
 import { STORES } from "./stores.js";
 
 const ISBN_ERRORS = {
@@ -14,7 +15,6 @@ const NOT_FOUND = "見つかりませんでした。裏表紙のISBN（978から
 const SEARCH_FAILED = "検索できませんでした。時間をおいて試すか、ISBNで登録してください。";
 const SAVE_FAILED = "この端末に保存できませんでした。";
 const UNDO_MS = 5000;
-const REFILL_LIMIT = 3;
 
 const $ = (id) => document.getElementById(id);
 const form = $("add-form");
@@ -182,20 +182,23 @@ function removeBook(isbn13) {
   undo.focus({ preventScroll: true });
 }
 
-async function fillDetails(isbn13, onSaveFailure = saveFailedInNotice) {
+function applyDetails(isbn13, found) {
+  const details = detailsToSave(found, new Date());
+  // 調べている間に削除された本は戻さない。「元に戻す」が出ていれば、戻る内容にだけ反映する
+  if (deleted.has(isbn13)) Object.assign(deleted.get(isbn13), details);
+  list.updateDetails(isbn13, details);
+  const card = cards.get(isbn13);
+  if (card && found) keepViewport(firstVisibleCardBelow(card), () => fillCard(card, found));
+}
+
+async function fillNewBook(isbn13) {
   let found;
   try {
     found = await ndl.findByIsbn(isbn13);
   } catch {
     return; // ISBNを見出しにしたまま使える
   }
-  if (!found) return;
-
-  // 調べている間に削除された本は戻さない。「元に戻す」が出ていれば、戻る内容にだけ反映する
-  if (deleted.has(isbn13)) Object.assign(deleted.get(isbn13), found);
-  if (!save(() => list.updateDetails(isbn13, found), onSaveFailure)) return;
-  const card = cards.get(isbn13);
-  if (card) keepViewport(firstVisibleCardBelow(card), () => fillCard(card, found));
+  save(() => applyDetails(isbn13, found), saveFailedInNotice);
 }
 
 function registerIsbn(text) {
@@ -211,7 +214,7 @@ function registerIsbn(text) {
   input.value = "";
   updateSubmitButton();
   if (outcome === "duplicate") formMessage.textContent = ALREADY_ADDED;
-  else fillDetails(isbn13);
+  else fillNewBook(isbn13);
 }
 
 function chooseCandidate(book) {
@@ -321,7 +324,12 @@ window.addEventListener("storage", (event) => {
 renderList();
 updateSubmitButton();
 
-// 提供元の混雑などで書名が入らなかった本は、次に開いたときに調べ直す。失敗しても何も出さない
-for (const book of list.all().filter((item) => !item.title).slice(0, REFILL_LIMIT)) {
-  fillDetails(book.isbn13, () => {});
-}
+// 提供元の混雑などで書名が入らなかった本は、次に開いたときや画面に戻ったときに調べ直す。失敗しても何も出さない
+const refill = createRefill({
+  getBooks: () => list.all(),
+  lookUp: async (isbn13) => applyDetails(isbn13, await ndl.findByIsbn(isbn13)),
+});
+refill();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refill();
+});

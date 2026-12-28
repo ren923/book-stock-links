@@ -78,7 +78,10 @@ export function rankBooks(books, query) {
 }
 
 export function createNdlClient({ fetchFn = fetch, timeoutMs = 30000 } = {}) {
-  let queue = Promise.resolve();
+  const waitingSearches = [];
+  const waitingLookups = [];
+  const lookups = new Map(); // isbn13 → 終わっていないISBN検索
+  let busy = false;
 
   async function request(params) {
     const controller = new AbortController();
@@ -95,22 +98,42 @@ export function createNdlClient({ fetchFn = fetch, timeoutMs = 30000 } = {}) {
     }
   }
 
-  // API が同時接続を控えるよう求めているので、前の通信が終わってから次を始める
-  function enqueue(params) {
-    const result = queue.then(() => request(params));
-    queue = result.catch(() => {});
-    return result;
+  // API が同時接続を控えるよう求めているので、前の通信が終わってから次を始める。
+  // 書名検索は本人が結果を待っているので、待っているISBN検索より先にする
+  async function runNext() {
+    if (busy) return;
+    const run = waitingSearches.shift() ?? waitingLookups.shift();
+    if (!run) return;
+    busy = true;
+    await run();
+    busy = false;
+    runNext();
+  }
+
+  function enqueue(waiting, params) {
+    return new Promise((resolve, reject) => {
+      waiting.push(() => request(params).then(resolve, reject));
+      runNext();
+    });
+  }
+
+  async function lookUp(isbn13) {
+    const [book] = await enqueue(waitingLookups, { isbn: isbn13, dpid: DATASET, cnt: "5" });
+    // 複数のISBNを持つ本でも、登録するのは指定された番号にする
+    return book ? { ...book, isbn13 } : null;
   }
 
   return {
     async searchByTitle(title) {
-      const books = await enqueue({ title, dpid: DATASET, mediatype: "books", cnt: "50" });
+      const books = await enqueue(waitingSearches, { title, dpid: DATASET, mediatype: "books", cnt: "50" });
       return rankBooks(books, title);
     },
-    async findByIsbn(isbn13) {
-      const [book] = await enqueue({ isbn: isbn13, dpid: DATASET, cnt: "5" });
-      // 複数のISBNを持つ本でも、登録するのは指定された番号にする
-      return book ? { ...book, isbn13 } : null;
+    // 登録直後の検索と調べ直しが重なっても、同じ本の通信は1回にする
+    findByIsbn(isbn13) {
+      if (!lookups.has(isbn13)) {
+        lookups.set(isbn13, lookUp(isbn13).finally(() => lookups.delete(isbn13)));
+      }
+      return lookups.get(isbn13);
     },
   };
 }

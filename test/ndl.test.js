@@ -120,6 +120,52 @@ test("同時に3回呼んでも、実行中の通信は常に1本", async () => 
   assert.deepEqual([calls, max], [3, 1]);
 });
 
+// 呼ばれた順に、検索語かISBNを order に残す
+function clientRecordingOrder({ failOn } = {}) {
+  const order = [];
+  const state = { running: 0, max: 0 };
+  const client = createNdlClient({ fetchFn: async (url) => {
+    const { searchParams } = new URL(url);
+    const wanted = searchParams.get("title") ?? searchParams.get("isbn");
+    order.push(wanted);
+    state.max = Math.max(state.max, ++state.running);
+    await sleep(5);
+    state.running--;
+    if (wanted === failOn) throw new TypeError("圏外");
+    return ok(rss(item()));
+  } });
+  return { client, order, state };
+}
+
+test("書名検索は、待っているISBN検索を追い越す。実行中の通信は中断せず、常に1本", async () => {
+  const { client, order, state } = clientRecordingOrder();
+  await Promise.all([
+    client.findByIsbn("isbn1"), client.findByIsbn("isbn2"), client.findByIsbn("isbn3"),
+    client.searchByTitle("書名1"), client.searchByTitle("書名2"),
+  ]);
+  assert.deepEqual(order, ["isbn1", "書名1", "書名2", "isbn2", "isbn3"]);
+  assert.equal(state.max, 1);
+});
+
+test("追い越した書名検索が失敗しても、残りの列は進む", async () => {
+  const { client, order, state } = clientRecordingOrder({ failOn: "書名1" });
+  const lookups = [client.findByIsbn("isbn1"), client.findByIsbn("isbn2")];
+  await assert.rejects(client.searchByTitle("書名1"), /圏外/);
+  assert.equal((await Promise.all(lookups)).length, 2);
+  assert.deepEqual(order, ["isbn1", "書名1", "isbn2"]);
+  assert.equal(state.max, 1);
+});
+
+test("同じISBNを調べている間にもう一度呼んでも、通信は1回", async () => {
+  const { client, order } = clientRecordingOrder();
+  const [first, second] = await Promise.all([client.findByIsbn("isbn1"), client.findByIsbn("isbn1")]);
+  assert.equal(first.title, "ノルウェイの森");
+  assert.deepEqual(second, first);
+  assert.deepEqual(order, ["isbn1"]);
+  await client.findByIsbn("isbn1");
+  assert.deepEqual(order, ["isbn1", "isbn1"]);
+});
+
 test("1本が失敗しても、次の呼び出しは成功する", async () => {
   let calls = 0;
   const client = createNdlClient({ fetchFn: async () => {

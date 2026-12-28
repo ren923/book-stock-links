@@ -49,6 +49,13 @@ test("updateDetailsは該当する本の書名などを埋める。削除済み�
   assert.deepEqual(list.all(), [B]);
 });
 
+test("updateDetailsは渡した項目だけを書き換える", () => {
+  const list = createBookList(fakeStorage());
+  list.add(A);
+  list.updateDetails(A.isbn13, { checkedAt: "2026-12-28" });
+  assert.deepEqual(list.all(), [{ ...A, checkedAt: "2026-12-28" }]);
+});
+
 test("removeは該当する本だけを消す", () => {
   const storage = fakeStorage();
   const list = createBookList(storage);

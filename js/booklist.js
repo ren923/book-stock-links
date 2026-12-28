@@ -50,7 +50,7 @@ export function createBookList(storage) {
     },
     updateDetails(isbn13, details) {
       if (!has(isbn13)) return;
-      change((books) => books.map((book) => (book.isbn13 === isbn13 ? { ...details, isbn13 } : book)));
+      change((books) => books.map((book) => (book.isbn13 === isbn13 ? { ...book, ...details, isbn13 } : book)));
     },
     remove(isbn13) {
       change((books) => books.filter((book) => book.isbn13 !== isbn13));
