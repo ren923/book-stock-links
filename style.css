@@ -1,0 +1,166 @@
+:root {
+  color-scheme: light;
+  --paper: #fbfbf9;
+  --card: #ffffff;
+  --ink: #1c1d22;
+  --ink-soft: #4a4c55;
+  --line: #d9d9d4;
+  --indigo: #223a70;
+  --indigo-deep: #172a54;
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+main, footer {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+main { padding-top: max(16px, env(safe-area-inset-top)); }
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-family: var(--mincho); font-size: 1.5rem; letter-spacing: 0.08em; margin-bottom: 12px; }
+h2 { font-size: 1rem; color: var(--ink-soft); }
+ul { list-style: none; margin: 0; padding: 0; }
+
+:focus-visible { outline: 3px solid #c2620c; outline-offset: 2px; }
+
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+.entry { display: flex; gap: 8px; }
+
+input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid #76777f;
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--indigo);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--indigo);
+  font: inherit;
+  cursor: pointer;
+}
+
+#submit { background: var(--indigo); color: #fff; font-weight: 600; min-width: 5em; }
+#submit:disabled { background: #d5d7de; border-color: #d5d7de; color: #4a4c55; cursor: default; }
+
+.messages p:not(:empty) { margin-top: 10px; }
+#form-message { font-weight: 600; }
+
+section { margin-top: 24px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+#candidate-list { margin-top: 8px; border-top: 1px solid var(--line); }
+
+.candidate {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.publication { color: var(--ink-soft); }
+.added:not(:empty) { color: var(--indigo); font-weight: 700; }
+
+#empty { margin-top: 8px; }
+#books { display: grid; gap: 16px; margin-top: 8px; }
+
+.card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.07);
+}
+
+.card-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 8px 16px 14px; }
+.card-text { flex: 1; min-width: 0; }
+.book-title { font-family: var(--mincho); font-size: 1.25rem; font-weight: 700; line-height: 1.45; }
+.book-author { color: var(--ink-soft); }
+
+.delete { flex: none; border-color: transparent; color: var(--ink-soft); text-decoration: underline; }
+
+/* 本の帯に見立てた、書店ボタンの並び */
+.band { display: flex; flex-wrap: wrap; gap: 1px; background: #8d9bbd; border-top: 4px solid var(--indigo-deep); }
+
+.band a {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 8px 10px;
+  background: var(--indigo);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.band a:active { background: var(--indigo-deep); }
+.band a:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+
+footer {
+  margin-top: 40px;
+  /* 下に出る通知が出典を隠さないように余白をとる */
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+footer a { color: var(--indigo); }
+
+#notices {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.notice p { flex: 1; min-width: 0; }
+.undo { flex: none; border-color: #fff; font-weight: 700; }

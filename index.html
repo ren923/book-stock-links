@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>本の在庫</title>
+  <meta name="theme-color" content="#fbfbf9">
+  <meta name="apple-mobile-web-app-title" content="本の在庫">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>本の在庫</h1>
+
+    <form id="add-form">
+      <label for="query">書名またはISBN</label>
+      <div class="entry">
+        <input id="query" type="text" autocomplete="off" enterkeyhint="search">
+        <button id="submit" type="submit">検索</button>
+      </div>
+    </form>
+
+    <div class="messages" aria-live="polite">
+      <p id="form-message"></p>
+      <p id="search-status"></p>
+    </div>
+
+    <section id="candidates" aria-labelledby="candidates-heading" hidden>
+      <div class="section-head">
+        <h2 id="candidates-heading">候補（選ぶと登録）</h2>
+        <button id="close-candidates" type="button">閉じる</button>
+      </div>
+      <ul id="candidate-list"></ul>
+    </section>
+
+    <section aria-labelledby="list-heading">
+      <h2 id="list-heading" tabindex="-1">ほしい本</h2>
+      <p id="empty" hidden>上の欄に書名かISBN（裏表紙の978から始まる番号）を入れて登録します。登録した本から、書店の在庫ページを開けます。</p>
+      <ul id="books"></ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>書誌情報は国立国会図書館サーチのAPIから取得した「国立国会図書館蔵書」（国立国会図書館）に由来します（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a>）</p>
+  </footer>
+
+  <div id="notices" aria-live="polite"></div>
+</body>
+</html>
