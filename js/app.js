@@ -1,6 +1,7 @@
 import { createBookList, STORAGE_KEY } from "./booklist.js";
 import { looksLikeIsbn, normalizeIsbn } from "./isbn.js";
 import { createNdlClient } from "./ndl.js";
+import { createNearby, externalLink } from "./nearby.js";
 import { createRefill, detailsToSave } from "./refill.js";
 import { STORES } from "./stores.js";
 
@@ -92,8 +93,9 @@ function fillCard(card, book) {
   const heading = headingOf(book);
   card.querySelector(".book-title").textContent = heading;
   card.querySelector(".book-author").textContent = book.author;
+  card.querySelector(".nearby").setAttribute("aria-label", `近くの書店で ${heading} を探す`);
   card.querySelector(".delete").setAttribute("aria-label", `${heading} を削除`);
-  for (const link of card.querySelectorAll(".band a")) {
+  for (const link of card.querySelectorAll(".links a")) {
     link.setAttribute("aria-label", `${link.dataset.store}で ${heading} を開く（${link.dataset.hint}）`);
   }
 }
@@ -110,16 +112,19 @@ function createCard(book) {
   head.append(text, deleteButton);
 
   const band = element("div", "band");
+  const others = element("details", "others");
+  others.append(element("summary", "", "ほかの書店で調べる"));
+  const links = element("div", "links");
   for (const store of STORES) {
-    const link = element("a", "");
+    if (!store.url) continue;
+    const link = externalLink("", store.url(book.isbn13));
     link.append(element("span", "store", store.label), element("span", "hint", store.hint));
     link.dataset.store = store.label;
     link.dataset.hint = store.hint;
-    link.href = store.url(book.isbn13);
-    link.target = "_blank";
-    link.rel = "noopener noreferrer"; // 公開URLに含まれるユーザー名を書店に送らない
-    band.append(link);
+    links.append(link);
   }
+  others.append(links);
+  band.append(...createNearby(book.isbn13), others);
 
   card.append(head, band);
   fillCard(card, book);
