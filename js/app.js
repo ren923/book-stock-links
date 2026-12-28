@@ -15,6 +15,7 @@ const NOT_FOUND = "見つかりませんでした。裏表紙のISBN（978から
 const SEARCH_FAILED = "検索できませんでした。時間をおいて試すか、ISBNで登録してください。";
 const SAVE_FAILED = "この端末に保存できませんでした。";
 const UNDO_MS = 5000;
+const ANNOUNCE_DELAY_MS = 100;
 
 const $ = (id) => document.getElementById(id);
 const form = $("add-form");
@@ -58,21 +59,33 @@ function element(tag, className, text = "") {
 
 const headingOf = (book) => [book.title || book.isbn13, book.volume].filter(Boolean).join(" ");
 
-// 画面より上に内容が増えても、見ている場所がずれないようにする（押し間違いを防ぐ）
+// 同じ文言が続いても読み上げられるように、消してから別のタイミングで入れる
+let messageTimer;
+function showFormMessage(text) {
+  clearTimeout(messageTimer);
+  formMessage.textContent = "";
+  if (text) messageTimer = setTimeout(() => (formMessage.textContent = text), ANNOUNCE_DELAY_MS);
+}
+
+// 画面より上に内容が増えても、見ている場所がずれないようにする（押し間違いを防ぐ）。
+// 入力中は、入力欄が画面の外へ動いてしまうので何もしない
 function keepViewport(anchor, change) {
-  if (!anchor) return change();
+  if (!anchor || document.activeElement === input) return change();
   const before = anchor.getBoundingClientRect().top;
   change();
   window.scrollBy(0, anchor.getBoundingClientRect().top - before);
 }
 
-// 伸び縮みするカードより下で、画面に見えている最初のカード
-function firstVisibleCardBelow(card) {
-  for (let next = card.nextElementSibling; next; next = next.nextElementSibling) {
-    const { top, bottom } = next.getBoundingClientRect();
-    if (bottom > 0) return top < window.innerHeight ? next : null;
-  }
-  return null;
+function isOnScreen(node) {
+  const { top, bottom } = node.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
+// 伸び縮みする見出しより下で、画面に見えている最初のもの（そのカードの書店ボタン、または後ろのカード）
+function firstVisibleBelowHeading(card) {
+  const allCards = [...bookList.children];
+  const cardsBelow = allCards.slice(allCards.indexOf(card) + 1);
+  return [card.querySelector(".band"), ...cardsBelow].find(isOnScreen);
 }
 
 function fillCard(card, book) {
@@ -101,7 +114,7 @@ function createCard(book) {
     const link = element("a", "", store.label);
     link.href = store.url(book.isbn13);
     link.target = "_blank";
-    link.rel = "noopener";
+    link.rel = "noopener noreferrer"; // 公開URLに含まれるユーザー名を書店に送らない
     band.append(link);
   }
 
@@ -144,7 +157,7 @@ function save(change, onFailure) {
   }
 }
 
-const saveFailedInForm = () => (formMessage.textContent = SAVE_FAILED);
+const saveFailedInForm = () => showFormMessage(SAVE_FAILED);
 const saveFailedInNotice = () => showNotice(SAVE_FAILED);
 
 function addBook(book, onFailure) {
@@ -188,7 +201,7 @@ function applyDetails(isbn13, found) {
   if (deleted.has(isbn13)) Object.assign(deleted.get(isbn13), details);
   list.updateDetails(isbn13, details);
   const card = cards.get(isbn13);
-  if (card && found) keepViewport(firstVisibleCardBelow(card), () => fillCard(card, found));
+  if (card && found) keepViewport(firstVisibleBelowHeading(card), () => fillCard(card, found));
 }
 
 async function fillNewBook(isbn13) {
@@ -204,7 +217,7 @@ async function fillNewBook(isbn13) {
 function registerIsbn(text) {
   const result = normalizeIsbn(text);
   if (!result.ok) {
-    formMessage.textContent = ISBN_ERRORS[result.reason];
+    showFormMessage(ISBN_ERRORS[result.reason]);
     return;
   }
   const { isbn13 } = result;
@@ -213,12 +226,17 @@ function registerIsbn(text) {
   if (outcome === "failed") return;
   input.value = "";
   updateSubmitButton();
-  if (outcome === "duplicate") formMessage.textContent = ALREADY_ADDED;
-  else fillNewBook(isbn13);
+  if (outcome === "duplicate") {
+    showFormMessage(ALREADY_ADDED);
+    return;
+  }
+  showFormMessage(`登録しました（${isbn13}）。`);
+  if (!searching) closeCandidates(); // 検索中の案内は残す
+  fillNewBook(isbn13);
 }
 
 function chooseCandidate(book) {
-  formMessage.textContent = "";
+  showFormMessage("");
   const outcome = addBook(book, saveFailedInNotice);
   if (outcome === "duplicate") showNotice(ALREADY_ADDED);
   if (outcome === "added") showNotice(`「${headingOf(book)}」を登録しました`);
@@ -247,8 +265,14 @@ function showCandidates(books) {
   refreshViews();
 }
 
+function closeCandidates() {
+  showCandidates([]);
+  searchStatus.textContent = "";
+}
+
 async function search(title) {
   searching = true;
+  input.blur(); // スマホのキーボードで候補が隠れないようにする
   updateSubmitButton();
   showCandidates([]);
   searchStatus.textContent = SEARCHING;
@@ -285,14 +309,13 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   const text = input.value.trim();
   if (!text) return;
-  formMessage.textContent = "";
+  showFormMessage("");
   if (looksLikeIsbn(text)) registerIsbn(text);
   else if (!searching) search(text);
 });
 
 $("close-candidates").addEventListener("click", () => {
-  showCandidates([]);
-  searchStatus.textContent = "";
+  closeCandidates();
   listHeading.focus({ preventScroll: true });
 });
 
