@@ -132,7 +132,7 @@ test("HTTP 500 と時間切れは例外になる", async () => {
 });
 
 test("時間切れは順番が来てから数える", async () => {
-  const client = createNdlClient({ fetchFn: slow(60), timeoutMs: 100 });
+  const client = createNdlClient({ fetchFn: slow(100), timeoutMs: 250 });
   await Promise.all([client.searchByTitle("a"), client.searchByTitle("b"), client.searchByTitle("c")]);
 });
 

@@ -1,9 +1,12 @@
 // 見分けにくい文字が多いのでコードポイントで書く: - ‐ ‑ ‒ – — ― − ー
 const SEPARATORS = /[\s\-\u2010-\u2015\u2212\u30FC]/g;
 
-// NFKC で全角の英数字は半角になる
+// 区切りを消した後の形に合わせる（"ISBN-13: " は "ISBN13:"）。10 と 13 は番号の先頭と区別するためコロンを必須にする
+const LABEL = /^ISBN(?:1[03]:|:)?/i;
+
+// NFKC で全角の英数字とコロンは半角になる
 function clean(input) {
-  return input.normalize("NFKC").replace(SEPARATORS, "").replace(/^ISBN/i, "").toUpperCase();
+  return input.normalize("NFKC").replace(SEPARATORS, "").replace(LABEL, "").toUpperCase();
 }
 
 function isbn13CheckDigit(first12) {
