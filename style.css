@@ -110,20 +110,24 @@ section { margin-top: 24px; }
 .delete { flex: none; border-color: transparent; color: var(--ink-soft); text-decoration: underline; }
 
 /* 本の帯に見立てた、書店ボタンの並び */
-.band { display: flex; flex-wrap: wrap; gap: 1px; background: #8d9bbd; border-top: 4px solid var(--indigo-deep); }
+.band { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #8d9bbd; border-top: 4px solid var(--indigo-deep); }
 
 .band a {
   display: flex;
-  flex: 1 0 auto;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 52px;
   padding: 8px 10px;
   background: var(--indigo);
   color: #fff;
-  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
   text-decoration: none;
 }
+
+.store { font-weight: 600; }
+.hint { font-size: 0.75rem; }
 
 .band a:active { background: var(--indigo-deep); }
 .band a:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }

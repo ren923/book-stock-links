@@ -94,7 +94,7 @@ function fillCard(card, book) {
   card.querySelector(".book-author").textContent = book.author;
   card.querySelector(".delete").setAttribute("aria-label", `${heading} を削除`);
   for (const link of card.querySelectorAll(".band a")) {
-    link.setAttribute("aria-label", `${link.textContent}で ${heading} を開く`);
+    link.setAttribute("aria-label", `${link.dataset.store}で ${heading} を開く（${link.dataset.hint}）`);
   }
 }
 
@@ -111,7 +111,10 @@ function createCard(book) {
 
   const band = element("div", "band");
   for (const store of STORES) {
-    const link = element("a", "", store.label);
+    const link = element("a", "");
+    link.append(element("span", "store", store.label), element("span", "hint", store.hint));
+    link.dataset.store = store.label;
+    link.dataset.hint = store.hint;
     link.href = store.url(book.isbn13);
     link.target = "_blank";
     link.rel = "noopener noreferrer"; // 公開URLに含まれるユーザー名を書店に送らない
