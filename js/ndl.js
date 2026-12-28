@@ -32,12 +32,20 @@ function isbn13Of(item) {
   return "";
 }
 
+// 「宮島, 未奈」は日本語では読みにくいのでつなげる。「Boswell, Dustin」は姓と名の区切りが要るので残す
+const JAPANESE_NAME = /^([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+),\s*([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]+)$/u;
+
+function authorOf(item) {
+  const withoutYears = firstTextOf(item, "dc:creator").replace(/,\s*\d{4}-(\d{4})?(\s.*)?$/, "");
+  return withoutYears.replace(JAPANESE_NAME, "$1$2");
+}
+
 function parseBook(item) {
   return {
     isbn13: isbn13Of(item),
     title: firstTextOf(item, "dc:title"),
     volume: firstTextOf(item, "dcndl:volume"),
-    author: firstTextOf(item, "dc:creator").replace(/,\s*\d{4}-(\d{4})?(\s.*)?$/, ""),
+    author: authorOf(item),
     publisher: firstTextOf(item, "dc:publisher"),
     year: firstTextOf(item, "dcterms:issued").match(/\d{4}/)?.[0] ?? "",
   };

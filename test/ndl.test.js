@@ -15,16 +15,26 @@ const rss = (...items) => `<rss><channel><title>検索 - 国立国会図書館�
 const b = (title, year) => ({ isbn13: title + year, title, volume: "", author: "", publisher: "", year });
 
 test("1冊分を読み取る", () => assert.deepEqual(parseBooks(rss(item({ volume: "下" }))), [
-  { isbn13: "9784062748698", title: "ノルウェイの森", volume: "下", author: "村上, 春樹", publisher: "講談社", year: "2004" }]));
+  { isbn13: "9784062748698", title: "ノルウェイの森", volume: "下", author: "村上春樹", publisher: "講談社", year: "2004" }]));
 
 test("ない項目は空文字", () => assert.deepEqual(parseBooks(rss(item({ creators: [], publisher: "", issued: "" }))), [
   { isbn13: "9784062748698", title: "ノルウェイの森", volume: "", author: "", publisher: "", year: "" }]));
 
 test("著者は最初の1人で、末尾の生没年を除く", () => {
   const author = (...creators) => parseBooks(rss(item({ creators })))[0].author;
-  assert.equal(author("夏目, 漱石, 1867-1916", "近藤, 浩一路, 1884-1962"), "夏目, 漱石");
+  assert.equal(author("夏目, 漱石, 1867-1916", "近藤, 浩一路, 1884-1962"), "夏目漱石");
   assert.equal(author("主婦の友社"), "主婦の友社");
-  assert.equal(author("渡辺, 澄子, 1930- 近代日本文学"), "渡辺, 澄子");
+  assert.equal(author("渡辺, 澄子, 1930- 近代日本文学"), "渡辺澄子");
+});
+
+test("著者の姓と名は、両方が日本語の文字だけならつなげる", () => {
+  const author = (creator) => parseBooks(rss(item({ creators: [creator] })))[0].author;
+  assert.equal(author("宮島, 未奈"), "宮島未奈");
+  assert.equal(author("佐々木, マキ, 1946-"), "佐々木マキ");
+  assert.equal(author("さくら, ももこ"), "さくらももこ");
+  assert.equal(author("ヤマザキ, マリー"), "ヤマザキマリー");
+  assert.equal(author("Boswell, Dustin"), "Boswell, Dustin");
+  assert.equal(author("ロバート, Smith"), "ロバート, Smith");
 });
 
 test("ISBN13の項目や説明文のCDATAがあっても読み取る", () => {
